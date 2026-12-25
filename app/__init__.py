@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, jsonify, request
 
 from .models import db, seed
 from .routes import web
@@ -18,6 +18,19 @@ def create_app(config=None):
         raise RuntimeError("SECRET_KEY and ADMIN_PASSWORD are required. Start the app with: python run.py")
     db.init_app(app)
     app.register_blueprint(web)
+
+    @app.errorhandler(404)
+    def handle_404(e):
+        if request.path.startswith("/api/"):
+            return jsonify(error="Session not found. Please start again."), 404
+        return e
+
+    @app.errorhandler(500)
+    def handle_500(e):
+        if request.path.startswith("/api/"):
+            return jsonify(error="Internal server error. Please try again."), 500
+        return e
+
     with app.app_context():
         db.create_all()
         seed()

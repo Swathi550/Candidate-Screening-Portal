@@ -244,8 +244,14 @@ async function call(path, body) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body || {})
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
+        const text = await res.text();
+        let data;
+        try {
+            data = JSON.parse(text);
+        } catch (_) {
+            throw new Error(`Server error (${res.status}). Please refresh and try again.`);
+        }
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
         render(data);
     } catch (e) {
         if ($("error")) {

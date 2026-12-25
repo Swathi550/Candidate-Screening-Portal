@@ -7,8 +7,31 @@ from .validators import RULES, check
 
 web = Blueprint("web", __name__)
 
+def _is_ephemeral_db():
+    return bool(os.getenv("VERCEL") and not os.getenv("DATABASE_URL"))
+
+def _save_ephemeral(c):
+    if not _is_ephemeral_db():
+        return
+    tokens = list(session.get("ephemeral_tokens") or [])
+    if c.token not in tokens:
+        tokens.append(c.token)
+        session["ephemeral_tokens"] = tokens[-10:]
+    session[f"cand_{c.token}"] = {"data": c.data or {}, "state": c.state, "status": c.status}
+    session.modified = True
+
 def candidate_or_404(token):
-    return Candidate.query.filter_by(token=token).first_or_404()
+    c = Candidate.query.filter_by(token=token).first()
+    if c:
+        return c
+    if _is_ephemeral_db() and token in (session.get("ephemeral_tokens") or []):
+        snap = session.get(f"cand_{token}") or {}
+        c = Candidate(token=token, data=snap.get("data", {}), state=snap.get("state"),
+                      status=snap.get("status", "not started"))
+        db.session.add(c)
+        db.session.commit()
+        return c
+    abort(404)
 
 def csrf():
     session.setdefault("csrf", secrets.token_hex(16))
@@ -30,6 +53,7 @@ def home():
             c = Candidate(data={})
             db.session.add(c)
             db.session.commit()
+            _save_ephemeral(c)
             code = c.token
         elif not Candidate.query.filter_by(token=code).first():
             flash("That access code was not found. Check it and try again.")
@@ -91,7 +115,10 @@ def local_tts():
 
 @web.post("/api/<token>/start")
 def start(token):
-    return jsonify(engine.start(candidate_or_404(token)))
+    c = candidate_or_404(token)
+    view = engine.start(c)
+    _save_ephemeral(c)
+    return jsonify(view)
 
 @web.post("/api/<token>/answer")
 def answer(token):
@@ -99,7 +126,9 @@ def answer(token):
     reply = (request.get_json(silent=True) or {}).get("answer")
     if not isinstance(reply, str) or not reply.strip() or len(reply) > 2000:
         return jsonify(error="Please enter an answer (up to 2000 characters)."), 400
-    return jsonify(engine.answer(c, reply))
+    view = engine.answer(c, reply)
+    _save_ephemeral(c)
+    return jsonify(view)
 
 def admin_only(view):
     @wraps(view)
