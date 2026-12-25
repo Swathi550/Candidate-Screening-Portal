@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf() }}">{% endmacro %}
+
+{% macro qform(q) %}
+<form method="post" action="{{ url_for('web.save_question') }}" class="panel grid">
+  {{ token() }}
+  <input type="hidden" name="id" value="{{ q.id if q else '' }}">
+  <label>Label<input name="label" value="{{ q.label if q else '' }}" required></label>
+  <label class="wide">What the character says<input name="prompt" value="{{ q.prompt if q else '' }}" required></label>
+  <label>Check rule
+    <select name="rule">
+      {% for r in rules %}<option {{ 'selected' if (q.rule if q else 'text') == r }}>{{ r }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if not q %}
+  <label>Type
+    <select name="phase">
+      <option value="interview">Interview question</option>
+      <option value="detail">Personal detail</option>
+    </select>
+  </label>
+  {% endif %}
+  <label>Order<input type="number" name="position" value="{{ q.position if q else 20 }}"></label>
+  <label>Minimum words<input type="number" min="1" name="min_words" value="{{ q.min_words if q else 1 }}"></label>
+  <label class="wide">Expected keywords, comma separated (text check only)<input name="keywords" value="{{ q.keywords or '' if q else '' }}"></label>
+  <label class="wide">Follow-up if the answer falls short<input name="followup" value="{{ q.followup or '' if q else '' }}"></label>
+  <div class="form-row-actions">
+    <button>{{ "Save changes" if q else "Add question" }}</button>
+    {% if q %}<button name="action" value="delete" class="quiet" formnovalidate>Delete</button>{% endif %}
+  </div>
+</form>
+{% endmacro %}
+
+{% block shell %}
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand">
+      <img src="{{ url_for('static', filename='images/altos_logo.png', v='11') }}" alt="{{ s.company }}" class="sidebar-logo-img">
+    </div>
+
+    <nav class="sidebar-nav" role="tablist">
+      <button type="button" class="side-link" data-tab="overview">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10z"/></svg>
+        <span>Overview</span>
+      </button>
+      <button type="button" class="side-link" data-tab="candidates">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Candidates</span>
+      </button>
+      <button type="button" class="side-link active" data-tab="questions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Questions &amp; Rules</span>
+      </button>
+      <button type="button" class="side-link" data-tab="script">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Script &amp; Character</span>
+      </button>
+      <button type="button" class="side-link" data-tab="records">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>Records &amp; Audit Logs</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="admin-user">
+        <span class="avatar-circle">A</span>
+        <div>
+          <strong>Admin</strong>
+          <small>HR Administrator</small>
+        </div>
+      </div>
+      <a class="signout-link" href="{{ url_for('web.logout') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Sign out</span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <span class="admin-topbar-title">HR Verification &amp; Interview</span>
+      <span class="secure-label">Secure Session</span>
+    </header>
+
+    <main class="admin-content">
+      {% for m in get_flashed_messages() %}
+      <p class="notice" style="margin-bottom: 16px;" role="status">{{ m }}</p>
+      {% endfor %}
+
+      <div class="admin-head">
+        <h1 id="admin-title">Questions &amp; Validation Rules</h1>
+        <button type="button" id="toggle-add-q" class="btn-add">+ Add Question</button>
+      </div>
+
+      <div class="admin-stats">
+        <div class="kpi-card">
+          <div class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+          <div><span>Total Questions</span><strong>{{ questions|length }}</strong></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div><span>Candidates</span><strong>{{ candidates|length }}</strong></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div>
+          <div><span>Saved Answers</span><strong>{{ answers|length }}</strong></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+          <div><span>Audit Logs</span><strong>{{ logs|length }}</strong></div>
+        </div>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section id="tab-overview" class="tab-panel" hidden>
+        <div class="panel-table">
+          <div class="table-toolbar"><strong>Recent Candidates</strong><a href="#tab-candidates" data-tab="candidates" class="hint">View all</a></div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Access Code</th><th>Status</th><th>Details</th></tr></thead>
+              <tbody>
+                {% for c in candidates[:5] %}
+                <tr>
+                  <td><a href="{{ url_for('web.verify', token=c.token) }}" target="_blank" rel="noopener"><code>{{ c.token }}</code></a></td>
+                  <td><span class="status-pill status-{{ c.status|replace(' ', '-') }}">{{ c.status }}</span></td>
+                  <td>{% for k, v in c.data.items() %}<span class="hint">{{ k }}:</span> {{ v }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUESTIONS & RULES -->
+      <section id="tab-questions" class="tab-panel">
+        <div id="add-q-panel" hidden>{{ qform(none) }}</div>
+        <div class="panel-table">
+          <div class="table-toolbar">
+            <input id="q-search" type="search" placeholder="Search questions…" class="search-input">
+            <select id="q-filter" class="filter-select">
+              <option value="all">All Types</option>
+              <option value="detail">Personal Detail</option>
+              <option value="interview">Interview Question</option>
+            </select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Question</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="q-tbody">
+                {% for q in questions %}
+                <tr class="q-row" data-label="{{ q.label|lower }} {{ q.prompt|lower }}" data-phase="{{ q.phase }}">
+                  <td>
+                    <strong>{{ q.label }}</strong>
+                    <div class="hint">{{ q.prompt }}</div>
+                  </td>
+                  <td><span class="type-pill">{{ q.rule|capitalize }}</span></td>
+                  <td><span class="enabled-dot">&#9679;</span> Enabled</td>
+                  <td>
+                    <div class="inline-actions">
+                      <button type="button" class="icon-btn" data-edit="q-edit-{{ q.id }}" title="Edit">&#9998;</button>
+                      <form method="post" action="{{ url_for('web.save_question') }}" style="display:inline;">
+                        {{ token() }}
+                        <input type="hidden" name="id" value="{{ q.id }}">
+                        <button class="icon-btn" name="action" value="delete" title="Delete">&#128465;</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+                <tr id="q-edit-{{ q.id }}" class="q-edit-row" hidden>
+                  <td colspan="4">{{ qform(q) }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CANDIDATES -->
+      <section id="tab-candidates" class="tab-panel" hidden>
+        <form method="post" action="{{ url_for('web.save_candidate') }}" class="panel grid">
+          {{ token() }}
+          {% for q in questions if q.phase == "detail" %}
+          <label>{{ q.label }}<input name="{{ q.key }}"></label>
+          {% endfor %}
+          <div><button>Add candidate</button></div>
+        </form>
+        <div class="panel-table">
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Access Code</th><th>Status</th><th>Saved Details</th><th>Actions</th></tr></thead>
+              <tbody>
+                {% for c in candidates %}
+                <tr>
+                  <td><a href="{{ url_for('web.verify', token=c.token) }}" target="_blank" rel="noopener"><code>{{ c.token }}</code></a></td>
+                  <td><span class="status-pill status-{{ c.status|replace(' ', '-') }}">{{ c.status }}</span></td>
+                  <td>{% for k, v in c.data.items() %}<div><span class="hint">{{ k }}:</span> {{ v }}</div>{% endfor %}</td>
+                  <td>
+                    <form method="post" action="{{ url_for('web.save_candidate') }}" class="inline-actions">
+                      {{ token() }}
+                      <input type="hidden" name="id" value="{{ c.id }}">
+                      <button class="quiet">Restart</button>
+                      <button class="quiet" name="action" value="delete">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCRIPT & CHARACTER -->
+      <section id="tab-script" class="tab-panel" hidden>
+        <form method="post" action="{{ url_for('web.save_settings') }}" class="panel grid">
+          {{ token() }}
+          {% for k, v in s.items() %}
+          <label class="{{ 'wide' if k in ('greeting', 'instructions', 'closing') else '' }}">{{ k|capitalize }}
+            <input name="{{ k }}" value="{{ v }}">
+          </label>
+          {% endfor %}
+          <div><button>Save script</button></div>
+        </form>
+      </section>
+
+      <!-- RECORDS & AUDIT LOGS -->
+      <section id="tab-records" class="tab-panel" hidden>
+        <div class="section-head">
+          <h2>Interview Answers</h2>
+          <a class="btn-link" href="{{ url_for('web.export') }}">Download CSV</a>
+        </div>
+        <div class="panel-table" style="margin-bottom: 24px;">
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Candidate</th><th>Question</th><th>Answer</th><th>Result</th></tr></thead>
+              <tbody>
+                {% for a in answers %}
+                <tr>
+                  <td>#{{ a.candidate_id }}</td>
+                  <td>{{ a.question }}</td>
+                  <td>{{ a.answer }}</td>
+                  <td><span class="status-pill {{ 'status-completed' if a.verified else 'status-in-progress' }}">{{ "Verified" if a.verified else "Needs review" }}</span></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h2>Detail Change Log</h2>
+        <div class="panel-table">
+          <div class="scroll">
+            <table>
+              <thead><tr><th>When (UTC)</th><th>Candidate</th><th>Field</th><th>Action</th><th>Before</th><th>After</th></tr></thead>
+              <tbody>
+                {% for l in logs %}
+                <tr>
+                  <td>{{ l.created_at.strftime('%d %b %H:%M') }}</td>
+                  <td>#{{ l.candidate_id }}</td>
+                  <td>{{ l.field }}</td>
+                  <td>{{ l.action }}</td>
+                  <td>{{ l.old or '' }}</td>
+                  <td>{{ l.new or '' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="admin-footer">
+      <span>&copy; {{ s.company }}. All rights reserved.</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(() => {
+  const meta = {
+    overview: ["Overview", "Summary of candidates, verification activity, and recent records."],
+    candidates: ["Candidates", "Create candidate records, open interview links, or restart sessions."],
+    questions: ["Questions & Validation Rules", "Manage interview questions and configure validation rules for candidate responses."],
+    script: ["Script & Character", "Configure assistant identity, greeting, and closing messages."],
+    records: ["Records & Audit Logs", "Review interview answers, detail corrections, and export CSV reports."]
+  };
+  const links = document.querySelectorAll(".side-link");
+  const panels = document.querySelectorAll(".tab-panel");
+  const addBtn = document.getElementById("toggle-add-q");
+  const addPanel = document.getElementById("add-q-panel");
+
+  function show(name, pushHash = true) {
+    if (!meta[name]) name = "questions";
+    links.forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    panels.forEach(p => { p.hidden = p.id !== `tab-${name}`; });
+    document.getElementById("admin-title").textContent = meta[name][0];
+    if (addBtn) addBtn.hidden = name !== "questions";
+    if (pushHash) history.replaceState(null, "", `#tab-${name}`);
+  }
+
+  const initial = location.hash.replace("#tab-", "");
+  if (meta[initial]) show(initial, false);
+
+  document.querySelectorAll("[data-tab]").forEach(el => {
+    el.addEventListener("click", e => {
+      e.preventDefault();
+      show(el.dataset.tab);
+    });
+  });
+
+  if (addBtn && addPanel) {
+    addBtn.onclick = () => { addPanel.hidden = !addPanel.hidden; };
+  }
+
+  document.querySelectorAll("[data-edit]").forEach(btn => {
+    btn.onclick = () => {
+      const row = document.getElementById(btn.dataset.edit);
+      if (row) row.hidden = !row.hidden;
+    };
+  });
+
+  const search = document.getElementById("q-search");
+  const filter = document.getElementById("q-filter");
+  function filterRows() {
+    const q = (search?.value || "").toLowerCase().trim();
+    const phase = filter?.value || "all";
+    document.querySelectorAll(".q-row").forEach(tr => {
+      const matchText = !q || tr.dataset.label.includes(q);
+      const matchPhase = phase === "all" || tr.dataset.phase === phase;
+      tr.hidden = !(matchText && matchPhase);
+      if (tr.hidden) {
+        const next = tr.nextElementSibling;
+        if (next && next.classList.contains("q-edit-row")) next.hidden = true;
+      }
+    });
+  }
+  search?.addEventListener("input", filterRows);
+  filter?.addEventListener("change", filterRows);
+})();
+</script>
+{% endblock %}

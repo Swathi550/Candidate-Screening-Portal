@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ s.company }} — HR Interview</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20') }}">
+</head>
+<body>
+{% block shell %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('web.home') }}">
+    <img src="{{ url_for('static', filename='images/altos_logo.png', v='11') }}" alt="{{ s.company }}" class="brand-logo-img">
+    <span class="brand-sub">HR Verification &amp; Interview</span>
+  </a>
+  {% block nav %}
+  <div class="topbar-right">
+    <span class="secure-label">Secure Session</span>
+  </div>
+  {% endblock %}
+</header>
+
+{% for m in get_flashed_messages() %}
+<p class="notice flash-banner" role="status">{{ m }}</p>
+{% endfor %}
+
+{% block body %}{% endblock %}
+
+{% block footer %}
+<footer class="site-footer">
+  <span>&copy; {{ s.company }}</span>
+</footer>
+{% endblock %}
+{% endblock %}
+</body>
+</html>

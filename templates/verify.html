@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block nav %}
+<div class="topbar-right">
+  <span class="secure-label">Secure Session</span>
+  <a href="{{ url_for('web.home') }}" class="exit-link">Exit</a>
+</div>
+{% endblock %}
+
+{% block body %}
+<main class="desk" data-token="{{ token }}">
+  <section class="stage-panel" aria-label="{{ s.assistant }}">
+    <div class="stage">
+      <div class="stage-badge">
+        <span id="speaking-dot" class="dot" aria-hidden="true"></span>
+        <span id="speaking-status">{{ s.assistant }} &middot; Ready</span>
+      </div>
+      <canvas id="avatar"></canvas>
+      <p id="loading">Loading {{ s.assistant }}…</p>
+    </div>
+
+    <div class="stage-dialogue">
+      <div class="interviewer-bar">
+        <div class="interviewer-meta">
+          <span class="interviewer-role">HR Interviewer</span>
+          <strong class="interviewer-name">{{ s.assistant }}</strong>
+        </div>
+        <div class="caption-actions">
+          <button type="button" id="replay" class="btn-ghost" title="Speak again">Replay</button>
+          <button type="button" id="voice" class="btn-ghost" aria-pressed="true">&#128266; Voice on</button>
+        </div>
+      </div>
+      <div class="caption-box">
+        <p id="caption" aria-live="polite">{{ s.greeting }} Shall we begin?</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <div class="sheet-header">
+      <div>
+        <h1 id="sheet-title">Candidate Verification</h1>
+        <p class="subtitle">Confirm your details below and answer one question at a time.</p>
+      </div>
+      <p id="progress" class="progress-pill">Ready to start</p>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-labels">
+        <span>PROGRESS</span>
+        <span id="progress-state">Ready</span>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <div id="progress-bar" class="progress-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="record-card">
+      <div class="record-head">
+        <strong>Personal Information</strong>
+        <small>Details on record</small>
+      </div>
+      <ul id="details">
+        {% for d in initial_details %}
+        <li class="{{ d.state }}">
+          <span class="detail-label">{{ d.label }}</span>
+          <b class="detail-value">{{ d.value or "Not on file" }}</b>
+          <em class="detail-status">{{ "Verified" if d.state == "ok" else "Needs check" }}</em>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="interaction-card">
+      <div id="start-box" class="start-box">
+        <div>
+          <strong>Start session</strong>
+          <p class="hint">Click Begin Interview to start with {{ s.assistant }}.</p>
+        </div>
+        <button type="button" id="begin" class="btn-primary">Begin Interview &rarr;</button>
+      </div>
+
+      <form id="reply" hidden>
+        <label for="input" id="label"></label>
+        <textarea id="input" rows="3" maxlength="2000" placeholder="Type your answer here…"></textarea>
+        <div class="form-actions">
+          <span class="hint">Enter to send &middot; Shift+Enter for new line</span>
+          <button type="submit" id="send" class="btn-primary">Send answer &rarr;</button>
+        </div>
+      </form>
+
+      <div id="confirm" class="confirm-box" hidden>
+        <p id="confirm-prompt" class="confirm-text">Is this detail correct?</p>
+        <div class="confirm-actions">
+          <button type="button" data-answer="yes" class="btn-primary">Yes, that's correct</button>
+          <button type="button" data-answer="no" class="quiet">No, change it</button>
+        </div>
+      </div>
+
+      <div id="done-box" class="done-box" hidden>
+        <h2>Interview Complete</h2>
+        <p class="hint">Your verified details and answers have been saved.</p>
+        <a href="{{ url_for('web.home') }}" class="btn-link" style="margin-top: 14px;">Return to Check-in</a>
+      </div>
+
+      <p id="error" class="notice" hidden></p>
+    </div>
+  </section>
+</main>
+
+<script type="importmap">{"imports":{"three":"{{ url_for('static', filename='vendor/three/three.module.js') }}","three/addons/":"/static/vendor/three/examples/jsm/"}}</script>
+<script type="module" src="{{ url_for('static', filename='js/avatar.js', v='14') }}"></script>
+<script src="{{ url_for('static', filename='js/interview.js', v='14') }}"></script>
+{% endblock %}
+{% block footer %}{% endblock %}

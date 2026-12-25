@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block body %}
+<main class="home-page">
+  <section class="home-shell">
+    <aside class="home-brand-panel">
+      <div class="home-brand-content">
+        <p class="brand-overline">{{ s.company|upper }}</p>
+        <h2>Candidate Verification &amp; HR Interview</h2>
+        <p class="brand-description">
+          Enter your invitation code to review your saved details and complete your interview with {{ s.assistant }}.
+        </p>
+      </div>
+      <div class="brand-bottom">
+        <p>ALTOS HR PORTAL</p>
+      </div>
+    </aside>
+
+    <section class="home-form-panel">
+      <div class="home-form-content">
+        <h1>{{ "Admin Sign In" if login else "Candidate Check-in" }}</h1>
+        <p class="home-intro">
+          {% if login %}
+            Sign in to manage candidates, questions, script settings, and verification logs.
+          {% else %}
+            Enter your access code below, or leave it blank to register as a new candidate.
+          {% endif %}
+        </p>
+
+        <form method="post" class="home-form">
+          <input type="hidden" name="csrf" value="{{ csrf() }}">
+          {% if login %}
+            <label for="password">Admin password</label>
+            <input id="password" type="password" name="password" required autofocus placeholder="Enter admin password" autocomplete="current-password">
+            <button type="submit" class="home-submit">
+              <span>Sign in</span>
+              <span class="submit-arrow">&rarr;</span>
+            </button>
+          {% else %}
+            <label for="code">Invitation access code</label>
+            <input id="code" name="code" placeholder="e.g. demo" autofocus autocomplete="off">
+            <button type="submit" class="home-submit">
+              <span>Continue to Interview</span>
+              <span class="submit-arrow">&rarr;</span>
+            </button>
+          {% endif %}
+        </form>
+
+        <div class="home-portal-link">
+          {% if login %}
+            <a href="{{ url_for('web.home') }}">&larr; Back to Candidate Check-in</a>
+          {% else %}
+            <span>Administrator?</span>
+            <a href="{{ url_for('web.admin') }}">Admin Sign In &rarr;</a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+{% endblock %}
